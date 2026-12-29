@@ -57,21 +57,21 @@ export default async function EventRegistrantsPage(props: PageProps) {
 
   let profileMap = new Map<string, ProfileRow>();
   if (userIds.length > 0) {
-    let { data: profileData, error: profileError } = await supabase
+    const profileReader = adminSupabase ?? supabase;
+    const { data: profileData, error: profileError } = await profileReader
       .from("profiles")
       .select("id, full_name, student_id, email, nic_number, phone_number")
       .in("id", userIds);
 
-    if (profileError && adminSupabase) {
-      ({ data: profileData, error: profileError } = await adminSupabase
-        .from("profiles")
-        .select("id, full_name, student_id, email, nic_number, phone_number")
-        .in("id", userIds));
-    }
-
     if (profileError) {
       console.error("Error loading profiles for registrants", profileError);
     } else {
+      if ((profileData?.length ?? 0) < userIds.length && !adminSupabase) {
+        console.warn(
+          "Profiles query returned partial rows. This usually means profiles RLS blocks admin-wide reads. Configure an admin SELECT policy or SUPABASE_SERVICE_ROLE_KEY.",
+        );
+      }
+
       profileMap = new Map(
         ((profileData ?? []) as ProfileRow[]).map((profile) => [
           profile.id,
@@ -80,9 +80,7 @@ export default async function EventRegistrantsPage(props: PageProps) {
       );
     }
 
-    const usersNeedingAuthLookup = userIds.filter(
-      (id) => !profileMap.has(id) || !profileMap.get(id)?.student_id?.trim(),
-    );
+    const usersNeedingAuthLookup = userIds.filter((id) => !profileMap.has(id));
 
     if (usersNeedingAuthLookup.length > 0 && adminSupabase) {
       const recoveredProfiles = (

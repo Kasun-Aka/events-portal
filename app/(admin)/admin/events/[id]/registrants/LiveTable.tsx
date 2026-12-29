@@ -18,7 +18,6 @@ type LiveRegistrantRow = {
   status: string;
   attended: boolean;
   full_name: string | null;
-  student_id: string | null;
   email: string | null;
   nic_number: string | null;
   phone_number: string | null;
@@ -55,6 +54,14 @@ const dayFmt = new Intl.DateTimeFormat("en-GB", {
 /** On screen: "18 Dec 2026 · 2:00 pm" (no commas, which sit wide in tabular figures). */
 function displayTimestamp(iso: string) {
   return `${dayFmt.format(new Date(iso))} · ${timeOf(iso)}`;
+}
+
+function StatusTag({ status }: { status: string }) {
+  return (
+    <span className={status === "registered" ? "tag text-ink" : "tag"}>
+      <span className="capitalize">{status}</span>
+    </span>
+  );
 }
 
 export function LiveTable({
@@ -202,7 +209,7 @@ export function LiveTable({
   const needle = query.trim().toLowerCase();
   const visibleRows = needle
     ? rows.filter((row) =>
-        [row.full_name, row.student_id, row.email, row.nic_number, row.phone_number].some(
+        [row.full_name, row.email, row.nic_number, row.phone_number].some(
           (value) => value?.toLowerCase().includes(needle),
         ),
       )
@@ -292,7 +299,7 @@ export function LiveTable({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search name or student ID"
+                placeholder={isVisit ? "Search name, email, NIC or phone" : "Search name or email"}
                 className="inp h-[40px] pl-10 md:text-sm"
               />
             </label>
@@ -313,11 +320,14 @@ export function LiveTable({
                   <li key={row.id} className="flex items-center gap-4 border-b border-hair py-4">
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="truncate font-normal">{row.full_name ?? "—"}</span>
-                      <span className="tabular truncate text-sm text-mut">
-                        {row.student_id ?? "—"}
-                      </span>
+                      <span className="truncate text-sm text-mut">{row.email ?? "—"}</span>
+                      {isVisit && (
+                        <span className="tabular truncate text-xs text-mut">
+                          NIC {row.nic_number ?? "not provided"} · {row.phone_number ?? "no phone"}
+                        </span>
+                      )}
                       <span className="tabular text-xs text-faint">
-                        {displayTimestamp(row.created_at)}
+                        <span className="capitalize">{row.status}</span> · {displayTimestamp(row.created_at)}
                       </span>
                     </div>
                     <AttendanceToggle registrationId={row.id} initialAttended={row.attended} />
@@ -325,24 +335,40 @@ export function LiveTable({
                 ))}
               </ul>
 
-              {/* Tablets and desktops: Name, Student ID, Registered, Attended */}
+              {/* Tablets and desktops: full table */}
               <div className="hidden overflow-x-auto md:block">
-                <table className="adm-table min-w-[600px]">
+                <table className="adm-table min-w-[760px]">
                   <thead>
                     <tr>
                       <th scope="col">Name</th>
-                      <th scope="col">Student ID</th>
+                      <th scope="col">Email</th>
+                      {isVisit && (
+                        <>
+                          <th scope="col">NIC</th>
+                          <th scope="col">Phone</th>
+                        </>
+                      )}
                       <th scope="col">Registered</th>
-                      <th scope="col">Attended</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">{isVisit ? "Boarded bus" : "Attended"}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {visibleRows.map((row) => (
                       <tr key={row.id}>
                         <td className="font-normal">{row.full_name ?? "—"}</td>
-                        <td className="tabular text-mut">{row.student_id ?? "—"}</td>
+                        <td className="text-mut">{row.email ?? "—"}</td>
+                        {isVisit && (
+                          <>
+                            <td className="tabular">{row.nic_number ?? "Not provided"}</td>
+                            <td className="tabular">{row.phone_number ?? "—"}</td>
+                          </>
+                        )}
                         <td className="tabular whitespace-nowrap text-mut">
                           {displayTimestamp(row.created_at)}
+                        </td>
+                        <td>
+                          <StatusTag status={row.status} />
                         </td>
                         <td>
                           <AttendanceToggle registrationId={row.id} initialAttended={row.attended} />

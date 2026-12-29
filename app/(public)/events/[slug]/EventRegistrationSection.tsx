@@ -113,37 +113,43 @@ export function EventRegistrationSection({
   }
 
   const handleRegisterClick = () => {
-    setError(null);
-    setShowModal(true);
+    if (eventType === "industry_visit") {
+      setError(null);
+      setShowModal(true);
+    } else {
+      onRegister();
+    }
   };
 
   const onRegister = () => {
     setError(null);
     startTransition(async () => {
-      if (!nicNumber.trim() || !phoneNumber.trim()) {
-        setError("NIC and phone number are required to register.");
-        return;
-      }
-
-      if (
-        !hasSecurityData ||
-        phoneNumber.trim() !== initialPhoneNumber ||
-        (!initialNicNumber && nicNumber.trim() !== initialNicNumber)
-      ) {
-        const updateResult = await updateSecurityData(nicNumber, phoneNumber);
-        if (!updateResult.ok) {
-          setError(
-            updateResult.error === "INVALID_INPUT"
-              ? "Enter a valid NIC (e.g. 991234567V or 12 digits) and phone number."
-              : updateResult.error === "UPDATE_FAILED"
-                ? "Couldn't save your details. Please try again."
-                : (updateResult.error ?? "Authentication error."),
-          );
+      if (eventType === "industry_visit") {
+        if (!nicNumber.trim() || !phoneNumber.trim()) {
+          setError("NIC and phone number are required for this visit.");
           return;
         }
-        setHasSecurityData(true);
+
+        if (
+          !hasSecurityData ||
+          phoneNumber.trim() !== initialPhoneNumber ||
+          (!initialNicNumber && nicNumber.trim() !== initialNicNumber)
+        ) {
+          const updateResult = await updateSecurityData(nicNumber, phoneNumber);
+          if (!updateResult.ok) {
+            setError(
+              updateResult.error === "INVALID_INPUT"
+                ? "Enter a valid NIC (e.g. 991234567V or 12 digits) and phone number."
+                : updateResult.error === "UPDATE_FAILED"
+                  ? "Couldn't save your details. Please try again."
+                  : (updateResult.error ?? "Authentication error."),
+            );
+            return;
+          }
+          setHasSecurityData(true);
+        }
+        setShowModal(false);
       }
-      setShowModal(false);
 
       const result = await registerForEvent(slug);
 
